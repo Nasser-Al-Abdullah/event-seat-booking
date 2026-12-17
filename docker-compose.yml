@@ -13,9 +13,9 @@ services:
       POSTGRES_PASSWORD: booking
       POSTGRES_DB: booking
     ports:
-      # Host port 5433, not 5432, so a Postgres already installed on the
+      # Host port 55432, not 5432, so a Postgres already running on the
       # reviewer's machine does not clash. Tests and the load script use it.
-      - "5433:5432"
+      - "55432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:

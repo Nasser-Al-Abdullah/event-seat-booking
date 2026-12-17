@@ -28,9 +28,9 @@ This feeds the README (assumptions) and DESIGN.md.
   lock TTL running out during a slow query, network pause). Then two writers proceed.
   A database constraint cannot be "lost": the second write simply fails.
 
-## D4. Host ports 5433 (Postgres) and 6380 (Redis)
+## D4. Host ports 55432 (Postgres) and 6380 (Redis)
 
-- Why: avoids clashing with a Postgres or Redis already installed on the reviewer's machine.
+- Why: avoids clashing with a Postgres or Redis already running on the reviewer's machine. 5433 was tried first and clashed with another local project's container, so we moved to an uncommon port.
 
 ## D5. Redis runs with `noeviction` and append-only persistence
 

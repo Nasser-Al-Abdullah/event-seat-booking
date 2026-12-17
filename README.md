@@ -15,7 +15,7 @@ docker compose up
 | --- | --- |
 | Web page | http://localhost:3000 _(TODO)_ |
 | API (2 instances behind nginx) | http://localhost:8080 _(TODO)_ |
-| PostgreSQL | localhost:5433 (user/password/db: `booking`) |
+| PostgreSQL | localhost:55432 (user/password/db: `booking`) |
 | Redis | localhost:6380 |
 
 ## Tests and load script
