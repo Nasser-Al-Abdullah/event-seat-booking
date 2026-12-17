@@ -3,7 +3,9 @@
 Hold, confirm and waitlist seats for one event, and stay correct when many people
 try to grab the same seats at the same moment.
 
-> Status: foundation only (data stores in Docker). Sections marked _TODO_ are filled in as the work lands.
+> Status: data layer done (tables, migrations, seed). Sections marked _TODO_ are filled in as the work lands.
+
+The event id is fixed: `00000000-0000-4000-8000-000000000001`.
 
 ## Run it
 
@@ -39,7 +41,18 @@ docs         Decision log
 
 ## Assumptions
 
-_TODO_ (collected in [docs/decisions.md](docs/decisions.md) as we go).
+Full reasoning in [docs/decisions.md](docs/decisions.md).
+
+- A user may join a section's waitlist even while it still has free seats.
+- When a waitlisted user's turn comes but they already have an active hold (R2), they are
+  skipped this round and keep their place in line.
+- "Fits the free seats in the section" counts all free seats in that section, not only the ones just released.
+- When every seat in a section is booked, its waiting entries are cancelled with reason `sold_out`
+  (bookings never come back, so waiting would be pointless).
+- There is no limit on how many bookings one user can make; the task does not define one.
+  In production there would be a per-user ticket limit.
+- If a user is not on the page when their offer arrives, the offer simply expires after
+  10 minutes (no emails; out of scope).
 
 ## What I skipped and why
 

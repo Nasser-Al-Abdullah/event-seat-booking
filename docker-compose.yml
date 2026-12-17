@@ -1,7 +1,7 @@
 # One command starts everything: `docker compose up`
 #
-# Step 1 (foundation): only the two data stores.
-# Later steps add: migrate (one-shot), api x2, nginx, worker x2, web.
+# Built so far: Postgres, Redis, and the one-shot migrate job.
+# Later steps add: api x2, nginx, worker x2, web.
 
 name: seat-booking
 
@@ -40,6 +40,22 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+
+  # Runs the migrations, then the seed, then exits. The API and workers (later
+  # steps) wait for it with condition: service_completed_successfully, so they
+  # never start against a database without tables.
+  migrate:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    image: seat-booking-api
+    command: ["npm", "run", "db:setup"]
+    environment:
+      DATABASE_URL: postgres://booking:booking@postgres:5432/booking
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
 
 volumes:
   pgdata:

@@ -44,3 +44,46 @@ This feeds the README (assumptions) and DESIGN.md.
 - Chose: Kysely (typed SQL query builder) and its built-in migrator, with migrations as plain files run by a one-shot container before the API starts.
 - Considered: TypeORM, Prisma.
 - Why: correctness here lives in the exact SQL (conditional updates, row locks, transactions). Kysely shows that SQL as written and type-checks it. TypeORM hides it and invites `synchronize` (auto-changing tables), which the task forbids. With Prisma, the locking queries would mostly be raw SQL anyway, plus a code-generation step.
+
+## D7. Sold-out sections close their waitlist (background check after each confirm)
+
+- Chose: after each confirm, a worker job checks the section. If all 100 seats are booked, its
+  waiting entries become `cancelled` with `cancel_reason = 'sold_out'`.
+- Considered: checking inside the confirm transaction. Rejected: two confirms that book the
+  last two seats at the same moment each see the other's seat as still unbooked (it is not
+  committed yet), so neither closes the waitlist. A job that runs after commit sees committed
+  data; the job of whichever confirm commits last always sees the full picture.
+- Only "all booked" counts as sold out: a held seat can still expire and come back.
+
+## D8. The seat row records its owner (R1)
+
+- Chose: `seats.hold_id` / `seats.booking_id`. Holding is a conditional
+  `UPDATE seats ... WHERE hold_id IS NULL AND booking_id IS NULL`; fewer rows changed than
+  requested means a conflict: roll back, answer 409. A column holds one value, so a seat cannot
+  have two owners by construction.
+- Considered: a claims table with a unique index (equally correct, more moving parts);
+  lock-then-check in code (correct only if every code path remembers to lock).
+- Seats in one request are locked in sorted order, so two overlapping requests cannot deadlock.
+- `holds.seat_ids` keeps the record of what a hold covered; while active, `seats.hold_id` is the truth.
+
+## D9. Rules live in the schema, not only in code
+
+- One active hold per user (R2), one waiting entry per user per section and one offer per
+  entry (R7) are unique indexes; "offered means it has an offer hold" and "cancelled means it
+  has a reason" are check constraints. A bug in code then fails loudly instead of storing wrong data.
+- Statuses are `text` with `CHECK` rather than Postgres enums: same safety, easier to change later.
+- `expires_at` defaults to `now() + 10 minutes` in the database (R4: database clock).
+- Waitlist order uses an identity column (`joined_seq`), not `created_at`: timestamps can tie.
+
+## D10. Fixed event id, idempotent seed, one-shot migrate container
+
+- The event id is fixed (`00000000-0000-4000-8000-000000000001`) so the page, tests and load
+  script know it. The seed uses `ON CONFLICT DO NOTHING`, so restarts never duplicate or reset seats.
+- The event time is stored as `timestamp '2027-06-20 20:00' AT TIME ZONE 'Asia/Amman'`: Postgres's
+  timezone database does the conversion (17:00 UTC), no hard-coded offset.
+- `migrate` runs migrations and seed, then exits; later services wait for it to complete.
+
+## D11. TypeScript pinned to 5.9
+
+- `npm install typescript` picked 7.0 (the new native compiler). NestJS depends on the older
+  decorator metadata support, so we stay on the proven 5.x line.
