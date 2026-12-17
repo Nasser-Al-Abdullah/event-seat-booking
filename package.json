@@ -1,0 +1,17 @@
+{
+  "name": "seat-booking",
+  "private": true,
+  "description": "Event seat booking service: NestJS API + workers, PostgreSQL, Redis, Next.js web page",
+  "workspaces": [
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "up": "docker compose up --build",
+    "down": "docker compose down -v",
+    "test": "npm run test --workspace tests",
+    "load": "npm run load --workspace load"
+  }
+}

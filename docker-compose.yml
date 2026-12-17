@@ -1,0 +1,45 @@
+# One command starts everything: `docker compose up`
+#
+# Step 1 (foundation): only the two data stores.
+# Later steps add: migrate (one-shot), api x2, nginx, worker x2, web.
+
+name: seat-booking
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: booking
+      POSTGRES_PASSWORD: booking
+      POSTGRES_DB: booking
+    ports:
+      # Host port 5433, not 5432, so a Postgres already installed on the
+      # reviewer's machine does not clash. Tests and the load script use it.
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U booking -d booking"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:7-alpine
+    # noeviction: BullMQ keeps its jobs in Redis. Under memory pressure Redis
+    # must refuse writes, never silently delete a queued expiry job.
+    # appendonly: jobs and rate-limit counters survive a Redis restart.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    ports:
+      - "6380:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  pgdata:
+  redisdata:
