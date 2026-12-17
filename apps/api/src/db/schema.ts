@@ -71,8 +71,9 @@ export interface IdempotencyKeysTable {
   user_id: string;
   key: string;
   request_hash: string;
-  status_code: number | null;
-  response_body: unknown | null;
+  // Both empty until the first request's answer is saved (same transaction).
+  status_code: ColumnType<number | null, number | null | undefined, number | null>;
+  response_body: ColumnType<unknown, string | null | undefined, string | null>; // json text in, parsed value out
   created_at: Generated<Date>;
 }
 

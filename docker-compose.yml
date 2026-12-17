@@ -1,9 +1,35 @@
 # One command starts everything: `docker compose up`
 #
-# Built so far: Postgres, Redis, and the one-shot migrate job.
-# Later steps add: api x2, nginx, worker x2, web.
+# Built so far: Postgres, Redis, the one-shot migrate job, 2 API instances behind nginx.
+# Later steps add: worker x2, web.
 
 name: seat-booking
+
+# Shared settings for every container that runs the API image (YAML anchors: &name defines,
+# *name reuses, <<: merges). One image, different commands.
+x-api-build: &api-build
+  context: .
+  dockerfile: apps/api/Dockerfile
+
+x-api-env: &api-env
+  DATABASE_URL: postgres://booking:booking@postgres:5432/booking
+  REDIS_URL: redis://redis:6379
+
+x-api: &api
+  build: *api-build
+  image: seat-booking-api
+  command: ["node", "dist/main.js"]
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+    redis:
+      condition: service_healthy
+  healthcheck:
+    test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/health"]
+    interval: 3s
+    timeout: 3s
+    retries: 20
+  restart: unless-stopped
 
 services:
   postgres:
@@ -45,9 +71,7 @@ services:
   # steps) wait for it with condition: service_completed_successfully, so they
   # never start against a database without tables.
   migrate:
-    build:
-      context: .
-      dockerfile: apps/api/Dockerfile
+    build: *api-build
     image: seat-booking-api
     command: ["npm", "run", "db:setup"]
     environment:
@@ -56,6 +80,32 @@ services:
       postgres:
         condition: service_healthy
     restart: "no"
+
+  # Two API instances. Not published to the host: only reachable through nginx.
+  api-1:
+    <<: *api
+    environment:
+      <<: *api-env
+      INSTANCE_ID: api-1
+
+  api-2:
+    <<: *api
+    environment:
+      <<: *api-env
+      INSTANCE_ID: api-2
+
+  nginx:
+    image: nginx:1.27-alpine
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      api-1:
+        condition: service_healthy
+      api-2:
+        condition: service_healthy
+    restart: unless-stopped
 
 volumes:
   pgdata:

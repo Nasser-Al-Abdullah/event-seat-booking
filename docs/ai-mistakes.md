@@ -14,3 +14,11 @@ how it was caught, what fixed it.
    Lesson: commit often, so there is always a good version to go back to.
 3. **Accepted the latest TypeScript without checking.** `npm install typescript` installed 7.0,
    which NestJS is not known to support. Caught by checking the installed version; pinned to 5.9.
+4. **Stored idempotent responses as `jsonb`.** In step 2 Claude made `response_body` a `jsonb` column,
+   although R9 requires replays to be identical. `jsonb` re-orders object keys, so a replay could
+   differ byte for byte. Caught while writing the replay code in step 3; fixed with migration 0002
+   (`json` keeps the exact text). Left 0001 untouched, since databases that ran it would never re-run an edit.
+5. **First test run passed 31/31; that alone proved little.** To check the tests can fail, the R2
+   index was dropped on purpose: the R2 test failed as it should. Restoring the index then failed,
+   because during those seconds the test run had created duplicate active holds. A live
+   demonstration of why the rule belongs in the database.

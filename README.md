@@ -3,7 +3,7 @@
 Hold, confirm and waitlist seats for one event, and stay correct when many people
 try to grab the same seats at the same moment.
 
-> Status: data layer done (tables, migrations, seed). Sections marked _TODO_ are filled in as the work lands.
+> Status: data layer and API done (2 instances behind nginx). Workers, web page and the T1–T5 proofs are next.
 
 The event id is fixed: `00000000-0000-4000-8000-000000000001`.
 
@@ -16,7 +16,7 @@ docker compose up
 | What | Where |
 | --- | --- |
 | Web page | http://localhost:3000 _(TODO)_ |
-| API (2 instances behind nginx) | http://localhost:8080 _(TODO)_ |
+| API (2 instances behind nginx) | http://localhost:8080 |
 | PostgreSQL | localhost:55432 (user/password/db: `booking`) |
 | Redis | localhost:6380 |
 
@@ -26,7 +26,18 @@ then update `DATABASE_URL` / `REDIS_URL` to match. Ports 8080 and 3000 are fixed
 
 ## Tests and load script
 
-_TODO_: `npm test`, `npm run load`.
+With the stack running (`docker compose up`), from the repository root:
+
+```bash
+npm install
+npm test
+```
+
+Tests talk to the real API on `localhost:8080` and to Postgres directly (no mocks). Each test file
+**resets the data first** (all seats free, no holds, bookings or waitlist entries).
+Each test prints a ✓ or ✗ line.
+
+Load script: _TODO_ (`npm run load`).
 
 ## Layout
 

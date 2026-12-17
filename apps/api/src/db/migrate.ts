@@ -1,6 +1,7 @@
 import { Migrator, type Migration, type MigrationProvider } from 'kysely';
 import { createDb } from './database';
 import * as m0001 from './migrations/0001_initial_schema';
+import * as m0002 from './migrations/0002_idempotency_response_as_json';
 
 /**
  * Migrations are listed here explicitly instead of read from a folder at runtime.
@@ -12,6 +13,7 @@ import * as m0001 from './migrations/0001_initial_schema';
  */
 const migrations: Record<string, Migration> = {
   '0001_initial_schema': m0001,
+  '0002_idempotency_response_as_json': m0002,
 };
 
 const provider: MigrationProvider = { getMigrations: async () => migrations };

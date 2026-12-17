@@ -87,3 +87,59 @@ This feeds the README (assumptions) and DESIGN.md.
 
 - `npm install typescript` picked 7.0 (the new native compiler). NestJS depends on the older
   decorator metadata support, so we stay on the proven 5.x line.
+
+## D12. API structure: NestJS feature modules, hand-written validation
+
+- One module per area (events, holds, waitlist, me, health) plus a global `CoreModule` for the
+  database, Redis, idempotency and the rate limiter.
+- Request bodies are validated by small functions, not class-validator: the bodies are tiny and
+  every error must use our own `{ error: { code, message } }` format with `INVALID_REQUEST`.
+- `GET /health` does not need `X-User-Id`: Docker and nginx call it, not users.
+
+## D13. Creating a hold: claim the hold row, lock seats in order, then write
+
+1. Insert the hold row. The R2 unique index answers `ACTIVE_HOLD_EXISTS` if the user already has one.
+2. `SELECT ... FOR UPDATE` the requested seats, **sorted**. Overlapping requests queue instead of deadlocking.
+3. Any seat taken: throw, which rolls back the hold row too (R3, all or nothing).
+4. `UPDATE seats SET hold_id ... WHERE hold_id IS NULL AND booking_id IS NULL`, and check the row
+   count. The guard repeats the check, so a code bug can never overwrite an owner.
+- Time checks in confirm use `clock_timestamp()` (the real time now), not `now()` (the time the
+  transaction started, which is earlier if the statement waited for a lock).
+
+## D14. Idempotency: answer and work commit together
+
+- The key row is claimed first (`INSERT ... ON CONFLICT DO NOTHING`); a concurrent duplicate waits
+  on the primary key, then replays the saved answer. Two copies never both do the work.
+- The work runs in a `SAVEPOINT`. A business error (409 etc.) is undone but saved as the answer and
+  replayed; an unexpected 5xx rolls everything back so the client can retry.
+- Stored as `json`, not `jsonb` (migration 0002): `jsonb` reorders keys, and R9 wants identical replays.
+- The rate limit is checked before idempotency, so replays count toward the 10 per minute.
+
+## D15. Rate limit: sliding-window log in Redis, one Lua script
+
+- A sorted set per user holds the times of accepted requests in the last 60 seconds. Atomic in Redis,
+  shared by both API instances, using Redis's own clock (`TIME`).
+- Rejected: a counter per clock minute. It resets on the minute, so 20 requests in 2 seconds can pass
+  across a boundary, and T4 could fail depending on when it runs.
+- Rejected requests are not recorded, so waiting out `Retry-After` always works.
+- If Redis is down, hold requests fail (500) rather than skipping the limit.
+
+## D16. Cancel does not free seats directly
+
+- Cancel marks the hold `cancelled`; its seats keep pointing at it until the release worker (step 4)
+  hands them to the waitlist or back on sale **in one transaction**. If cancel freed them itself, a
+  direct hold could grab them before the waitlist (breaking R7's "first to people on the waitlist").
+- Cost: for a few milliseconds the seats still show as held. "Released at once" (R6) holds in practice.
+- An active hold past its expiry can still be cancelled: the outcome (seats released) is the same.
+
+## D17. Two API instances behind nginx
+
+- Round robin. nginx does not retry POSTs on the other instance, so the proxy can never run a hold twice.
+- Each response carries `X-Instance` so tests can prove both instances served requests.
+- CORS is on: the page (port 3000) and the API (port 8080) are different origins.
+
+## D18. Tests run against the real stack and reset the data
+
+- `npm test` talks to `localhost:8080` and reads/writes Postgres directly to set up and verify.
+- Each test file starts by resetting all seats to free and deleting holds, bookings and waitlist entries.
+- Each test uses fresh user ids, so rate limits and "one active hold" never leak between tests.
