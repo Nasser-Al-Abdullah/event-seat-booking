@@ -3,7 +3,7 @@
 Hold, confirm and waitlist seats for one event, and stay correct when many people
 try to grab the same seats at the same moment.
 
-> Status: data layer, API (2 instances behind nginx) 2 workers, proofs T1–T5 and the load script done. The web page is next.
+> Status: data layer, API (2 instances behind nginx), 2 workers, proofs T1–T5 and the load script done. The web page is next.
 
 The event id is fixed: `00000000-0000-4000-8000-000000000001`.
 
