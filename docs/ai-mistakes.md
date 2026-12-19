@@ -29,3 +29,9 @@ how it was caught, what fixed it.
 7. **Shutdown in the wrong order.** The first worker draft closed its database connections before finishing the
    jobs in progress, because Nest runs `onModuleDestroy` before `onApplicationShutdown`. Caught on
    re-reading, before it ran.
+8. **Wrong first explanation of a hanging `localhost`.** A burst of 1,000 users made the load script fail. Claude
+   blamed the number of connections and capped them in the script. It still failed, before sending any load.
+   Looking at which process owned the port showed the real cause: the WSL relay on IPv6 `localhost`. Fixed by
+   publishing ports on 127.0.0.1; the cap was removed again. Lesson: test the explanation, not just the fix.
+9. **A user could be blocked by their own dead hold.** With the workers down, an overdue hold could not be confirmed
+   but still caused `ACTIVE_HOLD_EXISTS`. Found when Nasser asked what happens if the queue is down for 5 minutes.

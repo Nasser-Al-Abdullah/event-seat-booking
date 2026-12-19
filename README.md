@@ -3,7 +3,7 @@
 Hold, confirm and waitlist seats for one event, and stay correct when many people
 try to grab the same seats at the same moment.
 
-> Status: data layer, API (2 instances behind nginx) and 2 workers done. Web page, proofs T1, T2, T4, T5 and the load script are next.
+> Status: data layer, API (2 instances behind nginx) 2 workers, proofs T1–T5 and the load script done. The web page is next.
 
 The event id is fixed: `00000000-0000-4000-8000-000000000001`.
 
@@ -46,7 +46,28 @@ Tests talk to the real API on `localhost:8080` and to Postgres directly (no mock
 **resets the data first** (all seats free, no holds, bookings or waitlist entries).
 Each test prints a ✓ or ✗ line. T3 crashes a worker process on purpose; Docker restarts it.
 
-Load script: _TODO_ (`npm run load`).
+| Proof | File in `tests/src` |
+| --- | --- |
+| T1: 200 users, one seat | `t1-same-seat.test.ts` |
+| T2: confirm against expiry, 50 rounds | `t2-confirm-vs-expiry.test.ts` |
+| T3: worker crash | `t3-worker-crash.test.ts` |
+| T4: rate limit over both instances | `t4-rate-limit.test.ts` |
+| T5: idempotency | `t5-idempotency.test.ts` |
+
+Load script: 1,000 users arrive within a minute, each holds 1–4 random free seats and confirms.
+It also **resets the data first**.
+
+```bash
+npm run load
+```
+
+There are only 500 seats, so most users fail by design. A run on a laptop (Windows 11, Docker Desktop):
+
+| | 1,000 users in 60 s | 1,000 users in 2 s (`LOAD_SECONDS=2`) |
+| --- | --- | --- |
+| Seats booked | 500 | 499 |
+| Double bookings | 0 | 0 |
+| p95 latency | 7 ms | 2,351 ms |
 
 ## Layout
 

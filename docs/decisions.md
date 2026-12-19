@@ -192,3 +192,24 @@ This feeds the README (assumptions) and DESIGN.md.
 - BullMQ has no web page of its own. Bull Board shows its jobs, which helps while learning and debugging.
 - Behind the compose profile `tools`, so the normal `docker compose up` is unchanged. It can delete and retry
   jobs and has no login, so it is published on 127.0.0.1 only. In production it would need authentication.
+
+## D25. The proofs (T1–T5) and the load script
+
+- T2 sends the confirm from 30 ms before to 30 ms after the deadline while a worker is told to end the hold, and
+  requires both outcomes to appear in the 50 rounds. If one side always won, nothing was raced.
+- T4: "accepted" means "passed the limiter". One user can have one active hold, so of the 10 accepted
+  one gets 201 and nine get `ACTIVE_HOLD_EXISTS`.
+- Each proof was checked by breaking the rule it protects and seeing it fail.
+- The load script does not retry. It counts double bookings from the `bookings` rows: the `seats` table has one
+  owner per seat, so it could never show a double. It also compares what users were told with the database.
+
+## D26. Ports are published on 127.0.0.1 only
+
+- On Windows, WSL adds its own relay for published ports on the IPv6 `localhost`. Under 1,000 simultaneous
+  connections it hung and stayed hung, while the containers were healthy. Publishing on 127.0.0.1 avoids the relay.
+- It also keeps Postgres and Redis (simple or no password) off the local network.
+
+## D27. An overdue hold does not block its owner
+
+- If workers are behind, a hold past its deadline is still `active` in the table, and R2's index would refuse a new one.
+  Creating a hold therefore first marks the user's own overdue hold `expired`. Its seats are still released by the worker.

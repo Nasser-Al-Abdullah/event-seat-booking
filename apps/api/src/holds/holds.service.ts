@@ -21,6 +21,18 @@ export class HoldsService {
     // overlapping seats then queue behind each other instead of deadlocking.
     const seats = [...seatIds].sort();
 
+    // The user's previous hold may be past its deadline while no worker has processed it yet
+    // (workers down or busy). It must not block a new one. Its seats stay attached to it: the
+    // worker still releases them, to the waitlist first.
+    await trx
+      .updateTable('holds')
+      .set({ status: 'expired', ended_at: sql`clock_timestamp()` })
+      .where('event_id', '=', eventId)
+      .where('user_id', '=', userId)
+      .where('status', '=', 'active')
+      .where('expires_at', '<=', sql<Date>`clock_timestamp()`)
+      .execute();
+
     // R2. The partial unique index holds_one_active_per_user refuses a second active hold,
     // even when two requests from the same user race on two API instances.
     let hold;

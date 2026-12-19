@@ -4,7 +4,8 @@
   "description": "Event seat booking service: NestJS API + workers, PostgreSQL, Redis, Next.js web page",
   "workspaces": [
     "apps/*",
-    "tests"
+    "tests",
+    "load"
   ],
   "engines": {
     "node": ">=20"

@@ -45,6 +45,18 @@ describe('ending a hold', () => {
       expect(await seatStatuses(newUser(), ['A-1-1'])).toEqual({ 'A-1-1': 'free' });
     }, 15_000);
   });
+
+  it('does not let an overdue hold block a new one while the workers are behind', async () => {
+    const alice = newUser('alice');
+    const old = await mustHold(alice, ['A-1-1']);
+    await db.query(`UPDATE holds SET expires_at = clock_timestamp() WHERE id = $1`, [old]);
+
+    const res = await hold(alice, ['A-2-2']); // at once, long before a worker looks at the old hold
+    expect(res.status, res.text).toBe(201);
+    expect(await holdStatus(old)).toBe('expired');
+    await eventually(async () =>
+      expect(await seatStatuses(alice, ['A-1-1', 'A-2-2'])).toEqual({ 'A-1-1': 'free', 'A-2-2': 'mine' }), 15_000);
+  });
 });
 
 describe('waitlist offers (R7)', () => {
