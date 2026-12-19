@@ -3,7 +3,7 @@
 Hold, confirm and waitlist seats for one event, and stay correct when many people
 try to grab the same seats at the same moment.
 
-> Status: data layer and API done (2 instances behind nginx). Workers, web page and the T1–T5 proofs are next.
+> Status: data layer, API (2 instances behind nginx) and 2 workers done. Web page, proofs T1, T2, T4, T5 and the load script are next.
 
 The event id is fixed: `00000000-0000-4000-8000-000000000001`.
 
@@ -35,7 +35,7 @@ npm test
 
 Tests talk to the real API on `localhost:8080` and to Postgres directly (no mocks). Each test file
 **resets the data first** (all seats free, no holds, bookings or waitlist entries).
-Each test prints a ✓ or ✗ line.
+Each test prints a ✓ or ✗ line. T3 crashes a worker process on purpose; Docker restarts it.
 
 Load script: _TODO_ (`npm run load`).
 

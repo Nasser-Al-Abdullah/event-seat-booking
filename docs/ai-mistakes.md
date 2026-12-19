@@ -22,3 +22,10 @@ how it was caught, what fixed it.
    index was dropped on purpose: the R2 test failed as it should. Restoring the index then failed,
    because during those seconds the test run had created duplicate active holds. A live
    demonstration of why the rule belongs in the database.
+6. **`confirm` could deadlock with a competing hold.** Claude wrote sorted seat locking in `create`, and a
+   comment explaining why, but left `confirm` updating its seats in no fixed order. All 31 tests passed.
+   Found by writing down the lock order of every transaction before building the worker (by reasoning;
+   it was never seen happening). Fixed by locking in the same order there too.
+7. **Shutdown in the wrong order.** The first worker draft closed its database connections before finishing the
+   jobs in progress, because Nest runs `onModuleDestroy` before `onApplicationShutdown`. Caught on
+   re-reading, before it ran.

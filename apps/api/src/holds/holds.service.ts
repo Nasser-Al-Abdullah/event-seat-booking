@@ -108,6 +108,17 @@ export class HoldsService {
       .returning(['id', 'seat_ids'])
       .executeTakeFirstOrThrow();
 
+    // Lock the seats in the same sorted order as create(). An UPDATE alone locks rows in whatever
+    // order it finds them, and could deadlock with someone else's hold request for these seats.
+    await trx
+      .selectFrom('seats')
+      .select('seat_id')
+      .where('event_id', '=', hold.event_id)
+      .where('hold_id', '=', hold.id)
+      .orderBy('seat_id')
+      .forUpdate()
+      .execute();
+
     // Move the stickers: from "held by h" to "booked by b".
     const moved = await trx
       .updateTable('seats')
@@ -124,7 +135,7 @@ export class HoldsService {
 
   /**
    * R6. Marks the hold cancelled. Its seats keep pointing at it until the release worker
-   * (step 4) hands them to the waitlist or back on sale, in one transaction, so nobody can
+   * (worker/release.service.ts) hands them to the waitlist or back on sale, in one transaction, so nobody can
    * grab them in between.
    */
   async cancel(trx: Transaction<Database>, holdId: string, userId: string): Promise<void> {

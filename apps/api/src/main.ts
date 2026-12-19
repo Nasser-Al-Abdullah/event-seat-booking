@@ -16,7 +16,7 @@ import { INSTANCE_ID } from './instance';
 })
 class ApiModule {}
 
-/** Entry point of the HTTP API. (The worker, step 4, has its own entry point.) */
+/** Entry point of the HTTP API. (The background worker has its own: worker.ts.) */
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(ApiModule, { logger: ['log', 'warn', 'error'] });
 

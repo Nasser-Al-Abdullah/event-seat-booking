@@ -126,7 +126,7 @@ This feeds the README (assumptions) and DESIGN.md.
 
 ## D16. Cancel does not free seats directly
 
-- Cancel marks the hold `cancelled`; its seats keep pointing at it until the release worker (step 4)
+- Cancel marks the hold `cancelled`; its seats keep pointing at it until the release worker
   hands them to the waitlist or back on sale **in one transaction**. If cancel freed them itself, a
   direct hold could grab them before the waitlist (breaking R7's "first to people on the waitlist").
 - Cost: for a few milliseconds the seats still show as held. "Released at once" (R6) holds in practice.
@@ -143,3 +143,46 @@ This feeds the README (assumptions) and DESIGN.md.
 - `npm test` talks to `localhost:8080` and reads/writes Postgres directly to set up and verify.
 - Each test file starts by resetting all seats to free and deleting holds, bookings and waitlist entries.
 - Each test uses fresh user ids, so rate limits and "one active hold" never leak between tests.
+
+## D19. One queue, three job types
+
+- `end-hold` (delayed until the deadline, or immediately after a cancel), `check-sold-out` (after each
+  confirm), `sweep` (every 10 seconds). Both worker processes take jobs from the same queue.
+- Hold requests are **not** queued: the user needs an answer now, and Postgres row locks already
+  make competing requests take turns.
+- A job is only a reminder. The worker reads the truth from Postgres, so a late, early or duplicate
+  job does no harm. An early one (clock difference) is put back for the remaining time.
+
+## D20. Lost jobs: a sweeper, not an outbox table
+
+- Postgres and Redis cannot commit together, so a crash between COMMIT and adding the job loses the job.
+- An outbox table (save the job in the same transaction, relay it to Redis) also solves this, but adds a
+  table and a relay process. Our unfinished work can already be derived from the tables: overdue active
+  holds, ended holds that still own seats, sold-out sections with people waiting.
+- Cost: after such a crash the work is up to about 10 seconds late. Confirm still checks the deadline itself.
+
+## D21. Ending a hold is one transaction
+
+- Expire the hold, create the offers, move the seats: all in one transaction. A crash before COMMIT undoes
+  everything and the retry starts from the beginning; a run after COMMIT finds no seats attached and stops.
+- One advisory lock per section, so one worker at a time decides who gets its seats. It lasts
+  milliseconds, never while a user thinks about an offer, and people holding or confirming never take it.
+- Order inside: offers (hold rows) first, seat locks second, the same order as creating a hold. The other way
+  round, a waiting user who clicks Hold at that moment could deadlock with the worker.
+- If a free seat was taken between planning and locking, the transaction is rolled back and planned again.
+- Two workers in different sections offering to the same users can still deadlock. Postgres stops one,
+  which is retried.
+
+## D22. Who gets an offer
+
+- Join order. Anyone who does not fit, or has an active hold, is skipped and keeps their place. Then we
+  continue down the line with the seats that are left.
+- Seats: the smallest block of adjacent seats in one row that fits; otherwise the first free ones.
+
+## D23. Crashing and failing jobs
+
+- A dead worker's claim on a job ends after 10 seconds, then the other worker takes it over.
+- A job that keeps failing is tried 5 times with growing pauses, then logged as `GAVE UP`. No lock is held
+  between tries. Its seats stay off sale until a later sweep succeeds: unsold is recoverable, sold twice is not.
+- T3 uses a real `process.exit`, not an exception, triggered by a one-time Redis key. Compose turns this on
+  with `ALLOW_FAULT_INJECTION` so the proof runs with plain `npm test`; production must not set it.

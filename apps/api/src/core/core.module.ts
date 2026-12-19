@@ -1,22 +1,23 @@
-import { Global, Inject, Injectable, Module, OnModuleDestroy } from '@nestjs/common';
+import { Global, Inject, Injectable, Module, OnApplicationShutdown } from '@nestjs/common';
 import type { Kysely } from 'kysely';
 import Redis from 'ioredis';
 import { createDb, requireEnv } from '../db/database';
 import type { Database } from '../db/schema';
+import { Jobs } from '../queue/jobs';
 import { IdempotencyService } from './idempotency.service';
 import { RateLimitService } from './rate-limit.service';
 import { DB, REDIS } from './tokens';
 
 
-/** Closes the connection pools when the process shuts down (enableShutdownHooks). */
+/** Closes the connections last, after requests and jobs in progress are done (enableShutdownHooks). */
 @Injectable()
-class ConnectionCloser implements OnModuleDestroy {
+class ConnectionCloser implements OnApplicationShutdown {
   constructor(
     @Inject(DB) private readonly db: Kysely<Database>,
     @Inject(REDIS) private readonly redis: Redis,
   ) {}
 
-  async onModuleDestroy(): Promise<void> {
+  async onApplicationShutdown(): Promise<void> {
     await Promise.allSettled([this.db.destroy(), this.redis.quit()]);
   }
 }
@@ -30,7 +31,8 @@ class ConnectionCloser implements OnModuleDestroy {
     ConnectionCloser,
     IdempotencyService,
     RateLimitService,
+    Jobs,
   ],
-  exports: [DB, REDIS, IdempotencyService, RateLimitService],
+  exports: [DB, REDIS, IdempotencyService, RateLimitService, Jobs],
 })
 export class CoreModule {}

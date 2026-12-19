@@ -1,7 +1,7 @@
 # One command starts everything: `docker compose up`
 #
-# Built so far: Postgres, Redis, the one-shot migrate job, 2 API instances behind nginx.
-# Later steps add: worker x2, web.
+# Built so far: Postgres, Redis, the one-shot migrate job, 2 API instances behind nginx,
+# 2 workers. Later step adds: web.
 
 name: seat-booking
 
@@ -30,6 +30,24 @@ x-api: &api
     timeout: 3s
     retries: 20
   restart: unless-stopped
+
+# Same image as the API, different command. No ports: workers only talk to Postgres and Redis.
+x-worker: &worker
+  build: *api-build
+  image: seat-booking-api
+  command: ["node", "dist/worker.js"]
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+    redis:
+      condition: service_healthy
+  restart: unless-stopped # a crashed worker comes back by itself
+
+x-worker-env: &worker-env
+  <<: *api-env
+  # Lets test T3 crash a worker on purpose (worker/fault-injection.ts). It does nothing until
+  # the test sets a key in Redis. Never enable this in production.
+  ALLOW_FAULT_INJECTION: "true"
 
 services:
   postgres:
@@ -93,6 +111,19 @@ services:
     environment:
       <<: *api-env
       INSTANCE_ID: api-2
+
+  # Two worker processes sharing one queue.
+  worker-1:
+    <<: *worker
+    environment:
+      <<: *worker-env
+      INSTANCE_ID: worker-1
+
+  worker-2:
+    <<: *worker
+    environment:
+      <<: *worker-env
+      INSTANCE_ID: worker-2
 
   nginx:
     image: nginx:1.27-alpine

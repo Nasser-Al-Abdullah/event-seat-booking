@@ -7,7 +7,9 @@ import { AppError } from '../common/errors';
 import { IdempotencyKey, isUuid, parseHoldBody, requestFingerprint, UserId } from '../common/request';
 import { ApiResult, IdempotencyService } from '../core/idempotency.service';
 import { RateLimitService } from '../core/rate-limit.service';
+import { Jobs } from '../queue/jobs';
 import { EventsModule, EventsService } from '../events/events.module';
+import { EVENT_ID } from '../event';
 import { HoldsService } from './holds.service';
 
 function send(res: Response, result: ApiResult): unknown {
@@ -26,6 +28,7 @@ export class HoldsController {
     private readonly events: EventsService,
     private readonly idempotency: IdempotencyService,
     private readonly rateLimit: RateLimitService,
+    private readonly jobs: Jobs,
   ) {}
 
   @Post('events/:eventId/holds')
@@ -47,6 +50,12 @@ export class HoldsController {
       fingerprint: requestFingerprint(req),
       work: (trx) => this.holds.create(trx, eventId, userId, seatIds),
     });
+    // After COMMIT: remind a worker to end this hold in 10 minutes. (A replay adds a second
+    // reminder; ending a hold twice does nothing.)
+    if (result.status === 201) {
+      const { holdId, expiresAt } = result.body as { holdId: string; expiresAt: string };
+      this.jobs.endHoldAt(holdId, new Date(expiresAt));
+    }
     return send(res, result);
   }
 
@@ -65,6 +74,10 @@ export class HoldsController {
       fingerprint: requestFingerprint(req),
       work: (trx) => this.holds.confirm(trx, holdId, userId),
     });
+    if (result.status === 200) {
+      const { seatIds } = result.body as { seatIds: string[] };
+      for (const section of new Set(seatIds.map((id) => id.split('-')[0]))) this.jobs.checkSoldOut(EVENT_ID, section);
+    }
     return send(res, result);
   }
 
@@ -73,6 +86,7 @@ export class HoldsController {
   async cancel(@Param('holdId') holdId: string, @UserId() userId: string): Promise<void> {
     if (!isUuid(holdId)) throw holdNotFound(holdId);
     await this.db.transaction().execute((trx) => this.holds.cancel(trx, holdId, userId));
+    this.jobs.endHoldIn(holdId, 0); // after COMMIT: release the seats now
   }
 }
 
