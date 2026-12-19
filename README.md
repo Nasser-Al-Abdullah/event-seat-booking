@@ -24,6 +24,15 @@ If port 55432 or 6380 is already taken on your machine, create a `.env` file nex
 `docker-compose.yml` with, for example, `POSTGRES_HOST_PORT=55433` and `REDIS_HOST_PORT=6381`,
 then update `DATABASE_URL` / `REDIS_URL` to match. Ports 8080 and 3000 are fixed by the task.
 
+### See the job queue (optional)
+
+```bash
+docker compose --profile tools up -d board
+```
+
+Opens Bull Board, a page showing waiting, delayed and failed jobs, at http://localhost:3001.
+It is not part of the normal `docker compose up`. It has no login, so it only listens on your own machine.
+
 ## Tests and load script
 
 With the stack running (`docker compose up`), from the repository root:

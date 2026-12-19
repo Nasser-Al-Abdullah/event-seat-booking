@@ -138,6 +138,21 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # Optional: see the job queue in a browser. Starts only with `docker compose --profile tools up`.
+  # No login, so it is reachable from this machine only.
+  board:
+    build: *api-build
+    image: seat-booking-api
+    profiles: ["tools"]
+    command: ["node", "dist/board.js"]
+    environment:
+      REDIS_URL: redis://redis:6379
+    ports:
+      - "127.0.0.1:${BOARD_HOST_PORT:-3001}:3001"
+    depends_on:
+      redis:
+        condition: service_healthy
+
 volumes:
   pgdata:
   redisdata:

@@ -23,7 +23,7 @@ export class JobRunner implements OnApplicationBootstrap, OnModuleDestroy {
 
   async onApplicationBootstrap(): Promise<void> {
     // The schedule lives in Redis under one name: two workers still make one sweep per interval.
-    await this.jobs.queue.upsertJobScheduler('sweep', { every: SWEEP_EVERY_MS }, { name: 'sweep', opts: { attempts: 1 } });
+    await this.jobs.queue.upsertJobScheduler('sweep', { every: SWEEP_EVERY_MS }, { name: 'sweep', opts: { attempts: 1, removeOnComplete: true } });
 
     this.worker = new Worker<JobData, void, JobType>(QUEUE_NAME, (job) => this.run(job), {
       connection: { url: requireEnv('REDIS_URL'), maxRetriesPerRequest: null },

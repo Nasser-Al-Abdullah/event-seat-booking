@@ -186,3 +186,9 @@ This feeds the README (assumptions) and DESIGN.md.
   between tries. Its seats stay off sale until a later sweep succeeds: unsold is recoverable, sold twice is not.
 - T3 uses a real `process.exit`, not an exception, triggered by a one-time Redis key. Compose turns this on
   with `ALLOW_FAULT_INJECTION` so the proof runs with plain `npm test`; production must not set it.
+
+## D24. Bull Board as an optional tool
+
+- BullMQ has no web page of its own. Bull Board shows its jobs, which helps while learning and debugging.
+- Behind the compose profile `tools`, so the normal `docker compose up` is unchanged. It can delete and retry
+  jobs and has no login, so it is published on 127.0.0.1 only. In production it would need authentication.

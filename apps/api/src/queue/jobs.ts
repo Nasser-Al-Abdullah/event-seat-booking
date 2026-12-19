@@ -31,7 +31,7 @@ export class Jobs implements OnApplicationShutdown {
       // A job that keeps failing (a "poison job") is tried 5 times: after 0.5, 1, 2 and 4 seconds.
       attempts: 5,
       backoff: { type: 'exponential', delay: 500 },
-      removeOnComplete: true,
+      removeOnComplete: { count: 200 }, // a short history for Bull Board
       removeOnFail: { count: 1000 }, // kept for inspection
     },
   });
@@ -56,11 +56,11 @@ export class Jobs implements OnApplicationShutdown {
 
   /**
    * Used by the sweeper. The fixed job id means a job it already added is not added again
-   * while it is still waiting. removeOnFail frees the id, so a later sweep can try again.
+   * while it is still waiting. Removing it when it ends frees the id, so a later sweep can add it again.
    */
   addFromSweep(type: 'end-hold' | 'check-sold-out', data: JobData): void {
     const id = ['sweep', type, data.holdId ?? `${data.eventId}-${data.section}`].join('-');
-    this.add(type, data, { jobId: id, removeOnFail: true });
+    this.add(type, data, { jobId: id, removeOnComplete: true, removeOnFail: true });
   }
 
   private add(type: JobType, data: JobData, opts = {}): void {
