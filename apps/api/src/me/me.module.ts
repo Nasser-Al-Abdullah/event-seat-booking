@@ -14,7 +14,11 @@ export class MeController {
 
   @Get()
   async me(@UserId() userId: string) {
-    const [hold, bookings, entries] = await Promise.all([
+    const [clock, hold, bookings, entries] = await Promise.all([
+      // The clock that decides when a hold ends, so the page can count down correctly on a
+      // computer whose own clock is wrong.
+      sql<{ now: Date }>`select clock_timestamp() as now`.execute(this.db),
+
       // A hold past its expiry is not shown, even if the worker has not processed it yet.
       this.db
         .selectFrom('holds')
@@ -53,6 +57,7 @@ export class MeController {
     ]);
 
     return {
+      serverTime: clock.rows[0]!.now.toISOString(),
       activeHold: hold
         ? {
             holdId: hold.id,

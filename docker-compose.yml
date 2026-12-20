@@ -1,7 +1,7 @@
 # One command starts everything: `docker compose up`
 #
-# Built so far: Postgres, Redis, the one-shot migrate job, 2 API instances behind nginx,
-# 2 workers. Later step adds: web.
+# Postgres, Redis, a one-shot migrate + seed job, 2 API instances behind nginx, 2 workers
+# and the web page. Open http://localhost:3000.
 
 #
 # Every port is published on 127.0.0.1 only. The database is not exposed to the network, and on
@@ -140,6 +140,18 @@ services:
         condition: service_healthy
       api-2:
         condition: service_healthy
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    image: seat-booking-web
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      nginx:
+        condition: service_started
     restart: unless-stopped
 
   # Optional: see the job queue in a browser. Starts only with `docker compose --profile tools up`.

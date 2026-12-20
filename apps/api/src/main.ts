@@ -25,7 +25,8 @@ async function bootstrap(): Promise<void> {
     next();
   });
   // The page (localhost:3000) calls the API (localhost:8080): a different origin, so CORS is needed.
-  app.enableCors({ origin: true, exposedHeaders: ['Retry-After', 'X-Instance'] });
+  // maxAge: the browser asks permission (an OPTIONS request) once per URL, not before every poll.
+  app.enableCors({ origin: true, exposedHeaders: ['Retry-After', 'X-Instance'], maxAge: 7200 });
   app.useGlobalFilters(new ErrorFilter());
   app.enableShutdownHooks();
 

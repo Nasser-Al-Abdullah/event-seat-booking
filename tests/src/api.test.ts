@@ -74,6 +74,18 @@ describe('holding seats', () => {
     expect(await seatStatuses(bob, ['A-1-1', 'A-1-2'])).toEqual({ 'A-1-1': 'held', 'A-1-2': 'held' });
   });
 
+  it('gives the server time with /me, for the countdown', async () => {
+    const { json } = await api('GET', '/me', { user: alice });
+    expect(Math.abs(Date.parse(json.serverTime) - Date.now())).toBeLessThan(5000);
+  });
+
+  it('accepts a name in any script, sent as UTF-8 bytes in the header', async () => {
+    const name = `ليلى-${newUser()}`;
+    const header = Buffer.from(name, 'utf8').toString('latin1');
+    expect((await hold(header, ['A-9-9'])).status).toBe(201);
+    expect((await db.query(`SELECT user_id FROM holds WHERE 'A-9-9' = ANY(seat_ids)`)).rows).toEqual([{ user_id: name }]);
+  });
+
   it('refuses a second active hold for the same user (R2)', async () => {
     const res = await hold(alice, ['A-2-1']);
     expect(res.status).toBe(409);

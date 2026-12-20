@@ -4,12 +4,16 @@ import type { Database } from '../db/schema';
 import { DB } from '../core/tokens';
 import { AppError } from '../common/errors';
 import { isUuid, UserId } from '../common/request';
-import { SECTIONS } from '../event';
+import { SharedQuery } from '../common/shared-query';
+import { EVENT_ID, SECTIONS } from '../event';
 
 export type SeatStatus = 'free' | 'held' | 'booked' | 'mine';
 
 @Injectable()
 export class EventsService {
+  /** Every open page asks for the seat map every 1.5 seconds, and it is the same for all of them. */
+  private readonly seatMap = new SharedQuery(() => this.loadSeats(EVENT_ID));
+
   constructor(@Inject(DB) private readonly db: Kysely<Database>) {}
 
   async getEvent(eventId: string) {
@@ -29,8 +33,20 @@ export class EventsService {
    * when the hold is the caller's); a seat with a booking is "booked"; otherwise "free".
    */
   async getSeats(eventId: string, userId: string) {
-    await this.assertExists(eventId);
-    const rows = await this.db
+    // One event is on sale. Only an unknown id needs a lookup, to answer 404.
+    if (eventId !== EVENT_ID) await this.assertExists(eventId);
+    const rows = eventId === EVENT_ID ? await this.seatMap.get() : await this.loadSeats(eventId);
+
+    return rows.map((r) => {
+      let status: SeatStatus = 'free';
+      if (r.booking_id) status = 'booked';
+      else if (r.hold_id) status = r.holder === userId ? 'mine' : 'held';
+      return { seatId: r.seat_id, section: r.section, row: r.row_no, number: r.seat_no, status };
+    });
+  }
+
+  private loadSeats(eventId: string) {
+    return this.db
       .selectFrom('seats as s')
       .leftJoin('holds as h', 'h.id', 's.hold_id')
       .select(['s.seat_id', 's.section', 's.row_no', 's.seat_no', 's.hold_id', 's.booking_id', 'h.user_id as holder'])
@@ -39,13 +55,6 @@ export class EventsService {
       .orderBy('s.row_no')
       .orderBy('s.seat_no')
       .execute();
-
-    return rows.map((r) => {
-      let status: SeatStatus = 'free';
-      if (r.booking_id) status = 'booked';
-      else if (r.hold_id) status = r.holder === userId ? 'mine' : 'held';
-      return { seatId: r.seat_id, section: r.section, row: r.row_no, number: r.seat_no, status };
-    });
   }
 }
 

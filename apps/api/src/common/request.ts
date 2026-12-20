@@ -4,10 +4,22 @@ import type { Request } from 'express';
 import { AppError } from './errors';
 import { SECTIONS } from '../event';
 
+/**
+ * Header text arrives from Node as one character per byte. Names like "ناصر" are sent as UTF-8
+ * bytes, so put them back together. Anything that is not valid UTF-8 is kept as it came.
+ */
+function decodeHeader(value: string): string {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(Buffer.from(value, 'latin1'));
+  } catch {
+    return value;
+  }
+}
+
 /** The caller's identity: the X-User-Id header (any non-empty string up to 50 characters). */
 export const UserId = createParamDecorator((_: unknown, ctx: ExecutionContext): string => {
-  const value = ctx.switchToHttp().getRequest<Request>().header('x-user-id');
-  if (!value || value.trim().length === 0 || value.length > 50) {
+  const value = decodeHeader(ctx.switchToHttp().getRequest<Request>().header('x-user-id') ?? '');
+  if (value.trim().length === 0 || value.length > 50) {
     throw new AppError(400, 'INVALID_REQUEST', 'X-User-Id header is required (1 to 50 characters)');
   }
   return value;

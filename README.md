@@ -3,7 +3,7 @@
 Hold, confirm and waitlist seats for one event, and stay correct when many people
 try to grab the same seats at the same moment.
 
-> Status: data layer, API (2 instances behind nginx), 2 workers, proofs T1–T5 and the load script done. The web page is next.
+> Status: data layer, API (2 instances behind nginx), 2 workers, web page, proofs T1–T5 and the load script done. DESIGN.md and the last README sections are next.
 
 The event id is fixed: `00000000-0000-4000-8000-000000000001`.
 
@@ -15,7 +15,7 @@ docker compose up
 
 | What | Where |
 | --- | --- |
-| Web page | http://localhost:3000 _(TODO)_ |
+| Web page | http://localhost:3000 |
 | API (2 instances behind nginx) | http://localhost:8080 |
 | PostgreSQL | localhost:55432 (user/password/db: `booking`) |
 | Redis | localhost:6380 |
@@ -69,6 +69,14 @@ There are only 500 seats, so most users fail by design. A run on a laptop (Windo
 | Double bookings | 0 | 0 |
 | p95 latency | 7 ms | 2,351 ms |
 
+`npm run load:viewers` keeps 1,000 pages open, each refreshing every 1.5 seconds. Same laptop: about 1,260 requests
+per second, none failed, p95 of a refresh 452 ms, so a change shows within about 2 seconds.
+
+## Using the page
+
+Open http://localhost:3000 and type a name. To be two people at once, open a second window in private mode
+(the name is remembered per browser). The language switch is at the top.
+
 ## Layout
 
 ```
@@ -84,6 +92,10 @@ docs         Decision log
 
 Full reasoning in [docs/decisions.md](docs/decisions.md).
 
+- `GET /me` has fields beyond the task's list: `serverTime` (for the countdown), `cancelReason` and `offerHoldId`.
+- The countdown on the page ends 2 seconds before the real deadline, so a last-second click still arrives in time.
+  The server still allows exactly 10 minutes.
+- The seat map is not mirrored in Arabic: it is a picture of the room.
 - A user may join a section's waitlist even while it still has free seats.
 - When a waitlisted user's turn comes but they already have an active hold (R2), they are
   skipped this round and keep their place in line.

@@ -14,6 +14,7 @@
     "up": "docker compose up --build",
     "down": "docker compose down -v",
     "test": "npm run test --workspace tests",
-    "load": "npm run load --workspace load"
+    "load": "npm run load --workspace load",
+    "load:viewers": "npm run viewers --workspace load"
   }
 }

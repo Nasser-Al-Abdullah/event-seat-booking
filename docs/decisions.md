@@ -213,3 +213,26 @@ This feeds the README (assumptions) and DESIGN.md.
 
 - If workers are behind, a hold past its deadline is still `active` in the table, and R2's index would refuse a new one.
   Creating a hold therefore first marks the user's own overdue hold `expired`. Its seats are still released by the worker.
+
+## D28. The page polls; it does not use WebSockets
+
+- Seat map and `/me` every 1.5 seconds, paused while the tab is hidden. Meets "within 2 seconds", works with any API
+  instance, and recovers by itself after a lost connection.
+- Measured with 1,000 open pages: about 1,260 requests per second, none failed, p95 452 ms. This is near the limit of
+  "2 seconds" on one laptop. With many more viewers: seat map from a CDN, personal updates pushed (SSE), a waiting room.
+- Callers who ask for the seat map at the same moment share one database query (`common/shared-query.ts`). Each gets a
+  query that started after they asked, so nobody sees an old map. A cache with a lifetime would show a user their own
+  new hold too late.
+
+## D29. The countdown is a display, the database decides
+
+- `/me` returns the database's time. The page corrects for a wrong clock on the user's computer.
+- It ends 2 seconds early, so nobody clicks a button that is about to fail. A longer deadline on the server would
+  break "exactly 10 minutes" (R4); trusting the time a client says it clicked would let anyone cheat.
+
+## D30. Web page details
+
+- One `Idempotency-Key` per click on Hold and Confirm, reused when no answer arrived.
+- Answers to polls sent before the user's last action are thrown away; they could show a hold that was just confirmed.
+- Names in any script work: headers carry bytes, so the page sends UTF-8 and the API decodes it.
+- No UI or translation library: one page, two languages, one text file.
