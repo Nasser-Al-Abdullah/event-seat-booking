@@ -236,3 +236,8 @@ This feeds the README (assumptions) and DESIGN.md.
 - Answers to polls sent before the user's last action are thrown away; they could show a hold that was just confirmed.
 - Names in any script work: headers carry bytes, so the page sends UTF-8 and the API decodes it.
 - No UI or translation library: one page, two languages, one text file.
+
+## D31. nginx forgives a failed instance after 2 seconds
+
+- Default: one refused connection and nginx skips that instance for 10 seconds. With both restarting, that meant 502 for
+  everyone long after they were back. Now 2 seconds. Stopping one instance caused no failed request in a 20-request check.

@@ -35,3 +35,7 @@ how it was caught, what fixed it.
    publishing ports on 127.0.0.1; the cap was removed again. Lesson: test the explanation, not just the fix.
 9. **A user could be blocked by their own dead hold.** With the workers down, an overdue hold could not be confirmed
    but still caused `ACTIVE_HOLD_EXISTS`. Found when Nasser asked what happens if the queue is down for 5 minutes.
+10. **Blamed the wrong cause for 502 answers, and committed before the tests were green.** After recreating the APIs, 46
+   of 49 tests got 502. Claude assumed nginx had outdated container addresses; its log showed the addresses were unchanged
+   and nginx was skipping both instances for 10 seconds after one refused connection. Fixed with a 2-second
+   `fail_timeout` and reproduced before and after. The red commit was fixed by the next one, not hidden.
