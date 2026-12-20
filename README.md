@@ -3,7 +3,7 @@
 Hold, confirm and waitlist seats for one event, and stay correct when many people
 try to grab the same seats at the same moment.
 
-> Status: data layer, API (2 instances behind nginx), 2 workers, web page, proofs T1–T5 and the load script done. DESIGN.md and the last README sections are next.
+Why it is built this way: [DESIGN.md](DESIGN.md). Every decision: [docs/decisions.md](docs/decisions.md).
 
 The event id is fixed: `00000000-0000-4000-8000-000000000001`.
 
@@ -35,7 +35,7 @@ It is not part of the normal `docker compose up`. It has no login, so it only li
 
 ## Tests and load script
 
-With the stack running (`docker compose up`), from the repository root:
+With the stack running (`docker compose up`) and Node.js 20 or newer, from the repository root:
 
 ```bash
 npm install
@@ -85,7 +85,7 @@ apps/web     Next.js page
 tests        Integration tests T1–T5, against the running docker compose stack
 load         Load script (1,000 simulated users)
 infra/nginx  Reverse proxy config for the 2 API instances
-docs         Decision log
+docs         Decision log and the raw log of AI mistakes
 ```
 
 ## Assumptions
@@ -111,12 +111,39 @@ Full reasoning in [docs/decisions.md](docs/decisions.md).
 
 ## What I skipped and why
 
-_TODO_
+- **Real login.** The task identifies users by `X-User-Id`, so anyone can claim any name. This must change before real use.
+- **Payment.** Confirm books at once. With payment, a hold would need a "paying" state, so it cannot expire while the
+  bank is answering.
+- **Emails or messages for offers.** An offer is only visible on the page.
+- **Metrics and alerts.** There are logs, health checks and a queue page. What I would measure is in DESIGN.md.
+- **Automated tests of the web page.** It was checked by hand in a browser, in both languages and at phone size. The
+  effort went into the concurrency proofs, where mistakes are hard to see.
+- **Cleaning up old idempotency keys.** Keys older than 24 hours are ignored, but a row is only removed when its key is used again.
+- **Several events.** The tables support them; the page and the seat map query assume the one seeded event.
 
 ## What I would do next
 
-_TODO_
+1. Real accounts, and a ticket limit per user.
+2. Metrics and the alerts from DESIGN.md, starting with "oldest overdue hold".
+3. Run the tests on every push (CI), and add browser tests for hold, confirm and offer.
+4. Send the seat map per section, with only the changes. It is the first thing that breaks at scale.
+5. A daily cleanup of old idempotency keys.
 
 ## Where the AI was wrong
 
-_TODO_: specific mistakes, and how each was caught.
+This project was built with Claude Code: it wrote most of the code, and we discussed the options before each step. These are its
+most instructive mistakes. All ten are in [docs/ai-mistakes.md](docs/ai-mistakes.md).
+
+1. **It forgot its own locking rule.** Creating a hold locked seats in a fixed order to avoid deadlocks, but confirm did not.
+   All 31 tests passed. It was found by writing down the lock order of every transaction before building the workers.
+2. **A user could be blocked by their own dead hold.** With the workers down, an expired hold could not be confirmed but still stopped
+   its owner from making a new one. It came to light when I asked what happens if the queue is down for five minutes.
+3. **It stored repeated answers in a format that changes them.** `jsonb` reorders fields, while a repeated request must get
+   the identical answer. Caught while writing the replay code, and fixed with a new migration.
+4. **It blamed the wrong cause, twice.** `localhost` froze under load, and it blamed the number of connections. Its fix
+   did not work, and checking which process owned the port showed the real cause: a Windows helper. Later it blamed old
+   container addresses for 502 errors, until nginx's log showed otherwise.
+5. **It treated green tests as proof.** 31 of 31 passed at the first attempt, which says little. Since then the rules behind
+   the proofs T1–T5 were broken on purpose, to see each test fail.
+
+What I take from it: ask "what if this part is down?", and check that a test *can* fail before trusting that it passes.
