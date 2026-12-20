@@ -51,6 +51,12 @@ const en = {
   booked: (ids: string[]) => `Booked: ${list(ids, ', ')}.`,
   taken: (ids: string[]) => `${list(ids, ', ')} ${ids.length === 1 ? 'was' : 'were'} just taken and removed from your selection.`,
   cancelled: 'Seats given up.',
+  heldSeat: (id: string, s: string, free: number) =>
+    `Someone is holding ${ltr(id)}. Section ${s} still has ${free === 1 ? '1 free seat' : `${free} free seats`}.`,
+  heldSeatJoin: (id: string, s: string) =>
+    `Someone is holding ${ltr(id)}. If they do not confirm, it goes to the waitlist. You can join it under section ${s}.`,
+  heldSeatInLine: (id: string) =>
+    `Someone is holding ${ltr(id)}. If they do not confirm, it goes to the waitlist, and you are already in line.`,
   joined: (s: string, p: number) => `You are number ${p} in line for section ${s}.`,
   expired: 'Your 10 minutes ran out, so the seats were released.',
   rateLimited: (s: number) => `Too many tries in one minute. You can hold seats again in ${s} s.`,
@@ -118,6 +124,11 @@ const ar: Text = {
   booked: (ids) => `تم الحجز: ${list(ids, '، ')}.`,
   taken: (ids) => `سبقك شخص إلى ${list(ids, '، ')}، فحذفناها من اختيارك.`,
   cancelled: 'تم التخلي عن المقاعد.',
+  heldSeat: (id, s, free) => `المقعد ${ltr(id)} محجوز مؤقتًا لشخص آخر. المقاعد المتاحة في القسم ${ltr(s)}: ${free}.`,
+  heldSeatJoin: (id, s) =>
+    `المقعد ${ltr(id)} محجوز مؤقتًا لشخص آخر. إذا لم يؤكّد حجزه، ينتقل إلى قائمة الانتظار. يمكنك الانضمام إليها أسفل القسم ${ltr(s)}.`,
+  heldSeatInLine: (id) =>
+    `المقعد ${ltr(id)} محجوز مؤقتًا لشخص آخر. إذا لم يؤكّد حجزه، ينتقل إلى قائمة الانتظار، وأنت فيها بالفعل.`,
   joined: (s, p) => `ترتيبك ${p} في قائمة انتظار القسم ${ltr(s)}.`,
   expired: 'انتهت الدقائق العشر، فتم تحرير المقاعد.',
   rateLimited: (s) => `محاولات كثيرة خلال دقيقة. يمكنك الحجز مجددًا بعد ${s} ث.`,

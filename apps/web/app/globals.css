@@ -80,6 +80,7 @@ aside { grid-column: 2; grid-row: 1; display: grid; gap: 14px; position: sticky;
 
 .notice { display: flex; align-items: start; gap: 8px; border-radius: 10px; padding: 10px 14px; }
 .notice.error { background: #fbe4e1; color: #6d1a14; }
+.notice.info { background: var(--paper); border: 1px solid var(--quiet); }
 .notice.good { background: #d8efe9; color: #0f4a42; }
 .notice .close { margin-inline-start: auto; min-height: 0; border: 0; background: none; padding: 0 4px; font-size: 1.3rem; line-height: 1.1; }
 

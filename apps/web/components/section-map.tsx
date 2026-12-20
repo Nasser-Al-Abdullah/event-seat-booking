@@ -10,15 +10,22 @@ interface Props {
   busy: boolean;
   t: Text;
   onToggle: (seatId: string) => void;
+  onHeldSeat: (seatId: string, freeInSection: number, inLine: boolean) => void;
   onJoin: (section: string, count: number) => void;
   onLeave: (entryId: string) => void;
 }
 
-export function SectionMap({ section, seats, selected, entry, busy, t, onToggle, onJoin, onLeave }: Props) {
+export function SectionMap({ section, seats, selected, entry, busy, t, onToggle, onHeldSeat, onJoin, onLeave }: Props) {
   const [joining, setJoining] = useState(false);
   const [count, setCount] = useState(1);
   const free = seats.filter((s) => s.status === 'free').length;
   const soldOut = seats.every((s) => s.status === 'booked');
+
+  // A held seat cannot be chosen, so explain. The waitlist is only suggested when nothing is free.
+  const explainHeld = (seatId: string) => {
+    if (!free && !entry) setJoining(true);
+    onHeldSeat(seatId, free, Boolean(entry));
+  };
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -46,11 +53,11 @@ export function SectionMap({ section, seats, selected, entry, busy, t, onToggle,
               key={s.seatId}
               className={`seat ${look}`}
               style={{ gridRow: s.row, gridColumn: s.number + 1 }}
-              disabled={s.status !== 'free' || busy}
+              disabled={busy || s.status === 'booked' || s.status === 'mine'}
               aria-pressed={look === 'selected'}
               aria-label={label}
               title={label}
-              onClick={() => onToggle(s.seatId)}
+              onClick={() => (s.status === 'held' ? explainHeld(s.seatId) : onToggle(s.seatId))}
             >
               {s.number}
             </button>
@@ -68,7 +75,7 @@ export function SectionMap({ section, seats, selected, entry, busy, t, onToggle,
           <form onSubmit={submit}>
             <label>
               {t.joinCount}{' '}
-              <select value={count} onChange={(e) => setCount(Number(e.target.value))}>
+              <select autoFocus value={count} onChange={(e) => setCount(Number(e.target.value))}>
                 {[1, 2, 3, 4, 5, 6].map((n) => <option key={n}>{n}</option>)}
               </select>
             </label>

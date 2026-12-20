@@ -96,6 +96,8 @@ Full reasoning in [docs/decisions.md](docs/decisions.md).
 - The countdown on the page ends 2 seconds before the real deadline, so a last-second click still arrives in time.
   The server still allows exactly 10 minutes.
 - The seat map is not mirrored in Arabic: it is a picture of the room.
+- Seats in one hold may be in different rows and sections. Only waitlist offers try to keep seats together.
+- The waitlist is per section, not per seat: whichever seats are released there are offered.
 - A user may join a section's waitlist even while it still has free seats.
 - When a waitlisted user's turn comes but they already have an active hold (R2), they are
   skipped this round and keep their place in line.

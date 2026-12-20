@@ -180,6 +180,7 @@ export function BookingScreen({ user, t }: { user: string; t: Text }) {
                 busy={busy}
                 t={t}
                 onToggle={toggle}
+                onHeldSeat={(seatId, free, inLine) => setNotice({ kind: 'held-seat', seatId, section, free, inLine })}
                 onJoin={join}
                 onLeave={leave}
               />
