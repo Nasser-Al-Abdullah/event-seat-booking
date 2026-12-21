@@ -4,6 +4,7 @@ Hold, confirm and waitlist seats for one event, and stay correct when many peopl
 try to grab the same seats at the same moment.
 
 Why it is built this way: [DESIGN.md](DESIGN.md). Every decision: [docs/decisions.md](docs/decisions.md).
+The whole AI session it was built in: [docs/ai-session](docs/ai-session/README.md).
 
 The event id is fixed: `00000000-0000-4000-8000-000000000001`.
 
@@ -85,7 +86,7 @@ apps/web     Next.js page
 tests        Integration tests T1–T5, against the running docker compose stack
 load         Load script (1,000 simulated users)
 infra/nginx  Reverse proxy config for the 2 API instances
-docs         Decision log and the raw log of AI mistakes
+docs         Decision log, the raw log of AI mistakes, and the AI session transcript
 ```
 
 ## Assumptions
